@@ -11,8 +11,8 @@
 # Bump the two versions below together with the dependencies in Chart.yaml.
 set -euo pipefail
 
-SUBSTRATE_CRDS_VERSION=1.0.0
-KAGENT_CRDS_VERSION=1.0.1
+SUBSTRATE_CRDS_VERSION=1.1.0
+KAGENT_CRDS_VERSION=1.1.1
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 dest=$root/chart/kagent/crds

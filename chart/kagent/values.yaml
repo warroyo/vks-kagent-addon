@@ -111,7 +111,7 @@ rustfs:
 workerPools: []
 # The worker image, and the sandbox class and SandboxConfig the pools use.
 workerPool:
-  image: ghcr.io/kagent-dev/substrate/ateworker-gvisor:v1.0.0
+  image: ghcr.io/kagent-dev/substrate/ateworker-gvisor:v1.1.0
   sandboxClass: gvisor
   sandboxConfigRef: gvisor-default
 
@@ -241,8 +241,14 @@ kagent:
   controller:
     substrateClientCertificate:
       enabled: true
+  providers:
+    openAI:
+      config:
+        # kagent 1.1 defaults to the Responses API. modelProvider.baseUrl points
+        # at OpenAI-compatible servers, which may serve only chat completions.
+        apiFormat: chatCompletions
   substrateWorkerPool:
     create: true
-    workerImage: ghcr.io/kagent-dev/substrate/ateworker-gvisor:v1.0.0
+    workerImage: ghcr.io/kagent-dev/substrate/ateworker-gvisor:v1.1.0
   harnesses:
     enabled: true

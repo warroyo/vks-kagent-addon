@@ -28,14 +28,14 @@ Alternatives rejected:
   `templates/`, so resources in the same release would apply before the CRDs
   exist.
 
-## kagent's Substrate fork, v1.0.0
+## kagent's Substrate fork, v1.1.0
 
-Date: 2026-11-12.
+Date: 2026-11-12, versions updated 2026-12-24.
 
 Context: upstream Substrate does not ship Helm charts. kagent publishes charts
-for its fork and tests kagent v1.0.1 against fork v1.0.0.
+for its fork and tests kagent v1.1.1 against fork v1.1.0.
 
-Decision: kagent v1.0.1 on kagent's Substrate fork v1.0.0, the tested pairing.
+Decision: kagent v1.1.1 on kagent's Substrate fork v1.1.0, the tested pairing.
 The API is the same as upstream's. Revisit when upstream ships charts (epic
 #3170).
 

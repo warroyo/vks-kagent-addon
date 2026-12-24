@@ -8,14 +8,14 @@ and the chart depends on both (see [Names](#names-and-namespaces)).
 
 | Piece | Namespace | Source |
 |---|---|---|
-| Substrate: API, controller, IdP, router, egress gateway, credential provider, atelet, gVisor `SandboxConfig` | `ate-system` | subchart `substrate` 1.0.0 (kagent's fork) |
-| Pod certificate controller | `ate-system` | subchart `substrate-podcert` 1.0.0 |
+| Substrate: API, controller, IdP, router, egress gateway, credential provider, atelet, gVisor `SandboxConfig` | `ate-system` | subchart `substrate` 1.1.0 (kagent's fork) |
+| Pod certificate controller | `ate-system` | subchart `substrate-podcert` 1.1.0 |
 | RustFS (snapshot storage) | `ate-system` | this chart's template |
 | Bootstrap Job (pre-install and pre-upgrade hook) | `ate-system` | this chart's template and image |
-| kagent controller, UI, tools | `kagent` | subchart `kagent` 1.0.1, `namespaceOverride: kagent` |
+| kagent controller, UI, tools | `kagent` | subchart `kagent` 1.1.1, `namespaceOverride: kagent` |
 | PostgreSQL, shared by kagent and Substrate | `kagent` | this chart's template |
 | Namespace `kagent`, labelled `ate.dev/api-access=true` | cluster | this chart's template |
-| CRDs of `substrate-crds` 1.0.0 and `kagent-crds` 1.0.1 | cluster | copied into `chart/kagent/crds/` |
+| CRDs of `substrate-crds` 1.1.0 and `kagent-crds` 1.1.1 | cluster | copied into `chart/kagent/crds/` |
 
 The CRD charts are not dependencies. Their CRDs sit in `templates/`, and the
 `WorkerPool`, `SandboxConfig` and `Harness` objects in the same release need

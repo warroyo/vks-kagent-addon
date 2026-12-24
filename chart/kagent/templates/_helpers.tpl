@@ -56,8 +56,7 @@ imagePullSecrets:
 {{- end -}}
 
 {{/*
-The ConfigMap that holds the egress gateway's CA bundle. The chart renders it and the MutatingAdmissionPolicy mounts it, so both use
-this name.
+The ConfigMap that holds the egress gateway's CA bundle. values.yaml names it too.
 */}}
 {{- define "kagent-addon.egressCABundleName" -}}
 egress-ca-bundle

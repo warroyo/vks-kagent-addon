@@ -5,9 +5,12 @@ kagent itself, see the [kagent project](https://github.com/kagent-dev/kagent). E
 [`examples/modelconfig.yaml`](../examples/modelconfig.yaml) and
 [`examples/agent.yaml`](../examples/agent.yaml).
 
-- **Use the `kagent` namespace.** kagent's worker pool `kagent-default` and the
-  egress credential policy are set up for that namespace only. Put the
-  ModelConfig, its API key Secret and the Agent there.
+- **Use the `kagent` namespace unless you need more.** kagent's worker pool
+  `kagent-default` and the default Secret access are set up for that namespace
+  only. Put the ModelConfig, its API key Secret and the Agent there. An agent in
+  another namespace needs its own Harness and WorkerPool there, and a
+  `namespacePolicies` grant for the API key. See the
+  [FAQ](faq.md#why-do-agents-outside-kagent-get-403-from-the-model).
 - **`modelProvider` is optional.** The AddonConfig value only fills in
   `default-model-config`, the ModelConfig kagent's built-in agents use. Your
   own agents can name their own ModelConfig, as in the examples.

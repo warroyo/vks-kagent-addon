@@ -160,22 +160,21 @@ Context: the gateway verifies upstream TLS only against its image's
 Decision: the chart ships Mozilla's public roots
 (`chart/kagent/files/ca-roots.pem`, refreshed by `scripts/sync-ca-roots.sh`) and
 always renders them, plus `egressUpstreamTrust.caBundle` when set, into the
-ConfigMap `egress-ca-bundle`. A MutatingAdmissionPolicy and binding that mount it
-over the gateway's bundle come from the ACD as cluster-scoped outputs. The addon
-manager applies them before the HelmRelease runs and removes them with the
-addon. Because the ACD always emits the policy, the ConfigMap is always
-rendered, or the gateway pods would hang in `ContainerCreating`. Without a
-private CA the gateway trusts the chart's roots instead of its image's.
+ConfigMap `egress-ca-bundle`. Substrate's `atenetEgress.upstreamCABundle` and
+`tokenExchangeCABundle` point at it. The ConfigMap is always rendered, or the
+gateway pods would hang in `ContainerCreating`. Without a private CA the gateway
+trusts the chart's roots instead of its image's.
 
-Cost: the pods read the bundle only at start, so after changing the value run
-`kubectl -n ate-system delete pod -l app=atenet-egress`. The shipped roots age
-until the chart is released again. All of it goes when kagent-dev/substrate#101
-ships. See [Upstream workarounds](upstream-workarounds.md).
+Updated 2026-12-24, chart 0.2.1: until Substrate fork chart v1.1.0 had those two
+settings, the ACD emitted a MutatingAdmissionPolicy that mounted the ConfigMap
+over the gateway's own bundle.
+
+Cost: the gateway reads the CAs for token endpoints only at start, so after a
+change run `kubectl -n ate-system delete pod -l app=atenet-egress`. The shipped
+roots age until the chart is released again.
 
 Alternatives rejected:
 
-- The policy as Helm hooks in the chart. Hooks are imperative and untracked:
-  Helm leaves them behind on uninstall.
 - A Job that builds the bundle and deletes pods. Imperative, and it does not run
   again on a value change.
 - Restarting the Deployment. That edits its pod template, which Flux drift

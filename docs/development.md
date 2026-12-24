@@ -10,7 +10,7 @@ Build from `bootstrap/`:
 
 ```sh
 cd bootstrap
-docker build -t ghcr.io/warroyo/vks-kagent-addon/bootstrap:0.2.0 .
+docker build -t ghcr.io/warroyo/vks-kagent-addon/bootstrap:0.2.1 .
 ```
 
 The tag is the chart's `appVersion`. The chart's `bootstrap.image.tag` defaults
@@ -71,7 +71,7 @@ Supervisor administrator.
    ```
 
    The Ready condition lists the valid AddonReleases, such as
-   `kagent:0.2.0, 0.1.6`.
+   `kagent:0.2.1, 0.2.0`.
 4. Install the addon. Apply `examples/addoninstall.yaml` with `namespace` set
    to `kagent-test`, and label the cluster:
 
@@ -156,7 +156,7 @@ anonymously. Do it once for each package.
 ### Test builds
 
 The addon manager never downgrades. Name a test build as a pre-release of the
-next version, such as `0.2.0-test.1`, which sorts below `0.2.0`. Never name it
+next version, such as `0.2.1-test.1`, which sorts below `0.2.1`. Never name it
 above the version you will release. A build installed under a higher name blocks
 every later release below it. Test builds are pushed by hand: the workflow
 releases only the version in `Chart.yaml`.

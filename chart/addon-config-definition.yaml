@@ -12,7 +12,8 @@
 # the Substrate endpoints and issuer that kagent dials, the SPIFFE identities
 # that Substrate admits, the database client list, the credential policy and the
 # cluster DNS domain. A tenant never sets those; anything set under helmValues
-# at those paths is overwritten.
+# at those paths is overwritten, except that credentialProvider.namespacePolicies
+# from helmValues are added to the derived one.
 #
 # The cluster DNS domain comes from the Cluster resource
 # (spec.clusterNetwork.serviceDomain, cluster.local when absent). The SPIFFE
@@ -201,7 +202,7 @@ spec:
         {{- /* Identities. The trust domain is cluster.local whatever the DNS
                domain, as Substrate's charts hardcode it. */ -}}
         {{- $controller := printf "spiffe://cluster.local/ns/%s/sa/%s-controller" $kagentNs $release -}}
-        {{- $lists := fromYaml (printf "preview:\n- PerTemplateSnapshotLocation\n- GoldenEgressPolicy\nowners:\n- %q\n- %q\ningress:\n- %q\npolicies:\n- atespace: %q\n  allowedNamespaces:\n  - %q\natelet:\n- %q\n- %q\nclients:\n- %q\n- %q\n" $controller (printf "system:serviceaccount:%s:%s-ate-client" $ns $release) $controller $kagentNs $kagentNs (printf "--ateapi-address=k8s:///%s-api.%s.svc:443" $release $ns) (printf "--ateapi-server-name=%s-api.%s.svc" $release $ns) (printf "%s/%s-controller=kagent_owner_user" $kagentNs $release) (printf "%s/%s-controller=kagent_readwrite_user" $kagentNs $release)) -}}
+        {{- $lists := fromYaml (printf "preview:\n- PerTemplateSnapshotLocation\n- GoldenEgressPolicy\nowners:\n- %q\n- %q\ningress:\n- %q\natelet:\n- %q\n- %q\nclients:\n- %q\n- %q\n" $controller (printf "system:serviceaccount:%s:%s-ate-client" $ns $release) $controller (printf "--ateapi-address=k8s:///%s-api.%s.svc:443" $release $ns) (printf "--ateapi-server-name=%s-api.%s.svc" $release $ns) (printf "%s/%s-controller=kagent_owner_user" $kagentNs $release) (printf "%s/%s-controller=kagent_readwrite_user" $kagentNs $release)) -}}
         {{- /* global */ -}}
         {{- $global := dict -}}
         {{- if hasKey $v "global" -}}
@@ -241,7 +242,28 @@ spec:
         {{- if hasKey $substrate "credentialProvider" -}}
         {{-   $credentialProvider = index $substrate "credentialProvider" -}}
         {{- end -}}
-        {{- $_ := set $credentialProvider "namespacePolicies" (index $lists "policies") -}}
+        {{- /* kagent's own grant, plus the namespacePolicies the tenant set in
+               helmValues. Entries for one atespace are merged. */ -}}
+        {{- $grants := dict $kagentNs (dict $kagentNs true) -}}
+        {{- if hasKey $credentialProvider "namespacePolicies" -}}
+        {{-   range $policy := index $credentialProvider "namespacePolicies" -}}
+        {{-     $atespace := index $policy "atespace" -}}
+        {{-     if not (hasKey $grants $atespace) -}}
+        {{-       $_ := set $grants $atespace dict -}}
+        {{-     end -}}
+        {{-     range $secretNs := index $policy "allowedNamespaces" -}}
+        {{-       $_ := set (index $grants $atespace) $secretNs true -}}
+        {{-     end -}}
+        {{-   end -}}
+        {{- end -}}
+        {{- $policies := "policies:\n" -}}
+        {{- range $atespace, $allowed := $grants -}}
+        {{-   $policies = printf "%s- atespace: %q\n  allowedNamespaces:\n" $policies $atespace -}}
+        {{-   range $secretNs, $_ := $allowed -}}
+        {{-     $policies = printf "%s  - %q\n" $policies $secretNs -}}
+        {{-   end -}}
+        {{- end -}}
+        {{- $_ := set $credentialProvider "namespacePolicies" (index (fromYaml $policies) "policies") -}}
         {{- $_ := set $substrate "credentialProvider" $credentialProvider -}}
         {{- $atelet := dict -}}
         {{- if hasKey $substrate "atelet" -}}
@@ -381,87 +403,6 @@ spec:
           value: privileged
       template: |-
         spec: {}
-    # The egress gateway's CA policy: a MutatingAdmissionPolicy and its binding
-    # that mount the chart's ConfigMap egress-ca-bundle over the gateway's
-    # ca-certificates.crt. They are ACD outputs, not chart templates, because the
-    # addon manager applies them before the HelmRelease runs, so no Helm hook is
-    # needed and they are tracked and removed with the addon. The chart always
-    # renders the ConfigMap, because these always exist.
-    # Temporary: kagent-dev/substrate#101 (chart value for the egress upstream
-    # trust, tracked in agent-substrate/substrate#2684). Both outputs go when it
-    # ships.
-    # The policy is per guest cluster, so the addon name is unique enough.
-    - targetClusterOutput:
-        apiVersion: admissionregistration.k8s.io/v1
-        kind: MutatingAdmissionPolicy
-        name: '{{.Addon.name}}-egress-upstream-trust'
-        referenceType: Direct
-        scope: Cluster
-      template: |-
-        {{- /* The release namespace, derived the same way as in the values
-               template above (each output renders on its own). */ -}}
-        {{- $ns := "ate-system" -}}
-        {{- if .Values -}}
-        {{-   if hasKey .Values "helmOptions" -}}
-        {{-     if index .Values "helmOptions" -}}
-        {{-       if hasKey (index .Values "helmOptions") "targetNamespace" -}}
-        {{-         if index .Values "helmOptions" "targetNamespace" -}}
-        {{-           $ns = index .Values "helmOptions" "targetNamespace" -}}
-        {{-         end -}}
-        {{-       end -}}
-        {{-     end -}}
-        {{-   end -}}
-        {{- end -}}
-        spec:
-          failurePolicy: Fail
-          # Nothing else mutates these pods after this, so a second pass is not
-          # needed.
-          reinvocationPolicy: Never
-          matchConstraints:
-            namespaceSelector:
-              matchLabels:
-                kubernetes.io/metadata.name: {{ $ns }}
-            objectSelector:
-              matchLabels:
-                app: atenet-egress
-            resourceRules:
-            - apiGroups: [""]
-              apiVersions: ["v1"]
-              operations: ["CREATE"]
-              resources: ["pods"]
-          # Skip a pod without the gateway container instead of failing it.
-          # Match conditions cannot read variables, so this repeats the lookup.
-          matchConditions:
-          - name: has-agentgateway-container
-            expression: object.spec.containers.exists(c, c.name == "agentgateway")
-          variables:
-          - name: gatewayIndex
-            expression: object.spec.containers.map(c, c.name).indexOf("agentgateway")
-          mutations:
-          - patchType: JSONPatch
-            jsonPatch:
-              # The gateway Deployment always sets volumes and volumeMounts, so
-              # each list exists and /- appends to it.
-              expression: |
-                [
-                  JSONPatch{op: "add", path: "/spec/volumes/-",
-                    value: Object.spec.volumes{name: "egress-upstream-trust",
-                      configMap: Object.spec.volumes.configMap{name: "egress-ca-bundle"}}},
-                  JSONPatch{op: "add",
-                    path: "/spec/containers/" + string(variables.gatewayIndex) + "/volumeMounts/-",
-                    value: Object.spec.containers.volumeMounts{name: "egress-upstream-trust",
-                      mountPath: "/etc/ssl/certs/ca-certificates.crt",
-                      subPath: "ca-certificates.crt", readOnly: true}}
-                ]
-    - targetClusterOutput:
-        apiVersion: admissionregistration.k8s.io/v1
-        kind: MutatingAdmissionPolicyBinding
-        name: '{{.Addon.name}}-egress-upstream-trust'
-        referenceType: Direct
-        scope: Cluster
-      template: |-
-        spec:
-          policyName: '{{.Addon.name}}-egress-upstream-trust'
     # The same as the generated ACD: helm-controller reads the HelmRelease
     # options from this ConfigMap.
     - supervisorNamespaceOutput:

@@ -32,37 +32,6 @@ Upstream:
 
 Remove when #179 is fixed in the subchart version this chart depends on.
 
-## The egress gateway cannot trust a private CA
-
-Upstream problem: the gateway verifies upstream TLS only against the CA file in
-its image. Fork chart v1.0.0 had no value to add a CA; v1.1.0 does, see below. The kagent ModelConfig `tls` field has only
-`disableVerify`, which covers the agent-to-gateway hop, not the gateway to the
-model endpoint.
-
-Here: the ConfigMap `egress-ca-bundle` (Mozilla's roots in
-`chart/kagent/files/ca-roots.pem`, plus `egressUpstreamTrust.caBundle`) in
-`chart/kagent/templates/egress-upstream-trust.yaml`, and a
-MutatingAdmissionPolicy and binding emitted by the ACD
-(`chart/addon-config-definition.yaml`) that mount it over
-`/etc/ssl/certs/ca-certificates.crt`. After a CA change, delete the egress pods.
-See [the FAQ](faq.md#how-do-i-trust-a-private-ca-for-egress) and
-[Decisions](decisions.md#the-egress-gateways-extra-ca-is-built-declaratively).
-
-Upstream:
-
-- kagent-dev/substrate#100: open
-- kagent-dev/substrate#101: closed without merging, a PR adding `atenetEgress.upstreamTrust.caBundle`
-- agent-substrate/substrate#2684: open
-- agent-substrate/substrate#3648: open
-
-Fork chart v1.1.0 has two values that can replace this:
-`atenetEgress.upstreamCABundle.configMap` for HTTPS origins, and
-`atenetEgress.tokenExchangeCABundle.configMap` for token exchange endpoints.
-Chart 0.2.0 still uses the workaround, which covers both. To remove it, point
-both values at the ConfigMap `egress-ca-bundle` and drop the ACD's policy
-outputs. Keep the ConfigMap and `scripts/sync-ca-roots.sh`, because
-`upstreamCABundle` replaces the public roots.
-
 ## RustFS keys are plain values
 
 Upstream problem: the chart takes RustFS keys only as values. VKS helm values

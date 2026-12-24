@@ -115,25 +115,17 @@ workerPool:
   sandboxClass: gvisor
   sandboxConfigRef: gvisor-default
 
-# PEM CA certificates that the Substrate egress gateway trusts for upstream TLS,
-# in addition to the public roots (for example the CA of a private model
-# gateway). The gateway otherwise verifies only against
-# its image's bundle and its config is fixed by the substrate subchart, so this
-# chart renders the ConfigMap egress-ca-bundle, and a MutatingAdmissionPolicy
-# that the addon's ACD emits mounts it into the gateway pods. The ConfigMap is
-# always rendered: the public roots shipped in the chart
-# (scripts/sync-ca-roots.sh), plus this bundle when set. Without it the gateway
-# trusts those roots instead of its image's. The egress pods read it
-# only at start, so after changing the value run:
+# PEM CA certificates that the Substrate egress gateway trusts, in addition to
+# the public roots: for HTTPS origins (a private model gateway, for example) and
+# for the token endpoint of a kagent tokenExchange. The chart always renders the
+# ConfigMap egress-ca-bundle, with the public roots it ships
+# (scripts/sync-ca-roots.sh) plus this bundle, and points the subchart's
+# atenetEgress.upstreamCABundle and tokenExchangeCABundle at it below. The
+# gateway picks up a change for HTTPS origins by itself. It reads the CAs for
+# token endpoints only at start, so after a change run:
 #   kubectl -n ate-system delete pod -l app=atenet-egress
-# The Deployment recreates the pods and the policy mounts the new bundle.
-# Restarting the Deployment would edit its template, which Flux drift detection may
-# revert, rolling the pods again.
-# Temporary. Upstream kagent-dev/substrate#101 adds
-# `atenetEgress.upstreamTrust.caBundle` to the subchart
-# (https://github.com/kagent-dev/substrate/pull/101, tracked in
-# https://github.com/agent-substrate/substrate/issues/2684). When it ships, this
-# becomes `substrate.atenetEgress.upstreamTrust.caBundle` and the policy goes.
+# Do not restart the Deployment: that edits its template, which Flux drift
+# detection may revert, rolling the pods again.
 egressUpstreamTrust:
   caBundle: ""
 
@@ -165,6 +157,15 @@ substrate:
       bootstrapOwners:
         - spiffe://cluster.local/ns/kagent/sa/kagent-controller
         - system:serviceaccount:ate-system:kagent-ate-client
+  atenetEgress:
+    # This chart's ConfigMap, from egressUpstreamTrust above. upstreamCABundle
+    # replaces the gateway's public roots, which is why the ConfigMap has them.
+    upstreamCABundle:
+      configMap: egress-ca-bundle
+      key: ca-certificates.crt
+    tokenExchangeCABundle:
+      configMap: egress-ca-bundle
+      key: ca-certificates.crt
   atenetRouter:
     # DERIVED: only kagent's controller may reach actors.
     ingressAllowedSPIFFEIDs:

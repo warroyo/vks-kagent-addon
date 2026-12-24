@@ -8,25 +8,11 @@
 {{- fail "egressUpstreamTrust.caBundle contains a private key; it takes public CA certificates only" }}
 {{- end }}
 {{- end }}
-# Makes the Substrate egress gateway trust an extra CA for upstream TLS (a
-# private model gateway, for example). The gateway verifies only against
-# /etc/ssl/certs/ca-certificates.crt in its image, and the substrate subchart
-# fixes its config, so this is done from outside, declaratively, in two parts:
-#   - this ConfigMap, egress-ca-bundle: the public roots shipped in the chart
-#     (files/ca-roots.pem, from scripts/sync-ca-roots.sh) plus the CA you set;
-#   - a MutatingAdmissionPolicy and binding that mount it over the gateway's
-#     bundle in every pod it creates. They are not in this chart: the addon's
-#     ACD emits them (chart/addon-config-definition.yaml), so the addon manager
-#     applies them before Helm runs, with no hooks.
-# Temporary: upstream kagent-dev/substrate#101 adds a chart value for this
-# (https://github.com/kagent-dev/substrate/pull/101, tracked in
-# https://github.com/agent-substrate/substrate/issues/2684). Then set
-# substrate.atenetEgress.upstreamTrust.caBundle instead and drop all of this.
-#
-# The ConfigMap is rendered even when no CA is set. The ACD always emits the
-# policy, and a gateway pod that it mutates would hang in ContainerCreating
-# without the ConfigMap. With no private CA the gateway simply trusts this
-# chart's Mozilla roots instead of the ones in its image.
+# The CAs the Substrate egress gateway trusts: the public roots shipped in the
+# chart (files/ca-roots.pem, from scripts/sync-ca-roots.sh) plus the CA you set.
+# values.yaml points substrate.atenetEgress.upstreamCABundle and
+# tokenExchangeCABundle at it. It is rendered even when no CA is set, because
+# the gateway pod does not start while the ConfigMap is missing.
 apiVersion: v1
 kind: ConfigMap
 metadata:

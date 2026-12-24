@@ -1,6 +1,6 @@
 # FAQ
 
-Tested on VKS 1.37.1 with chart 0.2.0.
+Tested on VKS 1.37.1 with chart 0.2.1.
 
 ## How do I set up a model?
 
@@ -26,17 +26,39 @@ UnknownIssuer`.
 
 Set `egressCABundle` in the AddonConfig to the PEM CA certificates. They are
 added to the public roots the chart ships. The gateway also uses them for the
-token endpoint of a kagent `tokenExchange`. The egress pods read the bundle only
-at start, so after you set or change it, delete them:
+token endpoint of a kagent `tokenExchange`.
+
+The gateway picks up a change for HTTPS origins by itself. It reads the CAs for
+token endpoints only at start, so after you set or change one, delete the pods:
 
 ```sh
 kubectl -n ate-system delete pod -l app=atenet-egress
 ```
 
-The Deployment recreates the pods and the policy mounts the new bundle. Do not
-restart the Deployment: that edits its pod template, which Flux drift detection
-may revert. See [Decisions](decisions.md#the-egress-gateways-extra-ca-is-built-declaratively)
-and [Upstream workarounds](upstream-workarounds.md#the-egress-gateway-cannot-trust-a-private-ca).
+Do not restart the Deployment: that edits its pod template, which Flux drift
+detection may revert. See
+[Decisions](decisions.md#the-egress-gateways-extra-ca-is-declarative).
+
+## Why do agents outside `kagent` get 403 from the model?
+
+The egress gateway lets agents use only the Secrets their namespace is granted.
+By default only agents in `kagent` have a grant, for the Secrets in `kagent`. An
+agent in another namespace that uses a shared ModelConfig needs one too, besides
+the ModelConfig's `allowedNamespaces`:
+
+```yaml
+helmValues:
+  substrate:
+    credentialProvider:
+      namespacePolicies:
+        - atespace: agent-a
+          allowedNamespaces: [kagent]
+```
+
+This is Substrate's own chart value. The addon keeps its default grant and adds
+yours. A grant covers every Secret in the listed namespaces. Never list
+`ate-system`, which holds the cluster's certificate authorities. The gateway log
+shows a refusal as `atespace "agent-a" is not permitted to resolve secrets`.
 
 ## Why can a reinstall fail once on the SandboxConfig?
 
@@ -88,8 +110,8 @@ delete the ClusterTrustBundles and the `*.ate.dev` and `*.kagent.dev` CRDs.
 
 The addon manager never downgrades. An AddonInstall pinned to a lower version
 than the installed one fails release selection (`after-upgrade-version-check=0`).
-Name test builds as pre-releases of the next version, such as `0.2.0-test.1`,
-which sorts below `0.2.0`. Never name them above it. See
+Name test builds as pre-releases of the next version, such as `0.2.1-test.1`,
+which sorts below `0.2.1`. Never name them above it. See
 [Development](development.md#test-builds).
 
 ## Why do components log `failed to upload metrics ... localhost:4317`?

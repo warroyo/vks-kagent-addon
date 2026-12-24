@@ -470,46 +470,61 @@ func renderClusterOutput(t *testing.T, kind string, values map[string]any) (stri
 	return "", nil
 }
 
-// The egress CA policy is an ACD output, applied before Helm runs.
-func TestACDEgressPolicyOutputs(t *testing.T) {
+// The gateway takes its CAs from the chart's ConfigMap through the subchart's
+// own values, for HTTPS origins and for token endpoints.
+func TestChartEgressCA(t *testing.T) {
+	if _, err := exec.LookPath("helm"); err != nil {
+		t.Skip("helm not installed")
+	}
+	out, err := exec.CommandContext(context.Background(), "helm", "template", "kagent", "../../chart/kagent", "-n", "ate-system", "--kube-version", "v1.37.1", "-s", "charts/substrate/templates/atenet-egress.yaml").CombinedOutput()
+	if err != nil {
+		t.Fatalf("helm template: %v\n%s", err, out)
+	}
+	if n := strings.Count(string(out), "egress-ca-bundle"); n != 2 {
+		t.Errorf("egress-ca-bundle is mounted %d times, want 2 (origins and token endpoints)", n)
+	}
+	if !strings.Contains(string(out), "root: /run/egress-upstream-ca/ca-bundle.pem") {
+		t.Error("HTTPS origins do not verify against the upstream CA bundle")
+	}
+}
+
+// namespacePolicies from helmValues add to kagent's own grant, never replace it.
+func TestACDNamespacePolicies(t *testing.T) {
+	policy := func(atespace string, allowed ...any) any {
+		return map[string]any{"atespace": atespace, "allowedNamespaces": allowed}
+	}
 	for name, tc := range map[string]struct {
-		values map[string]any
-		ns     string
+		policies []any
+		want     map[string][]string
 	}{
-		"default namespace":      {schemaDefaults(), "ate-system"},
-		"no values":              {nil, "ate-system"},
-		"empty target":           {map[string]any{"helmOptions": map[string]any{"targetNamespace": ""}}, "ate-system"},
-		"no helmOptions":         {map[string]any{"helmValues": map[string]any{}}, "ate-system"},
-		"custom targetNamespace": {map[string]any{"helmOptions": map[string]any{"targetNamespace": "agents"}}, "agents"},
+		"empty":           {[]any{}, map[string][]string{"kagent": {"kagent"}}},
+		"other namespace": {[]any{policy("agent-a", "kagent")}, map[string][]string{"kagent": {"kagent"}, "agent-a": {"kagent"}}},
+		"merged": {
+			[]any{policy("agent-a", "kagent"), policy("agent-a", "agent-a", "kagent"), policy("kagent", "shared")},
+			map[string][]string{"kagent": {"kagent", "shared"}, "agent-a": {"agent-a", "kagent"}},
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			policyName, policy := renderClusterOutput(t, "MutatingAdmissionPolicy", tc.values)
-			bindingName, binding := renderClusterOutput(t, "MutatingAdmissionPolicyBinding", tc.values)
-			if policyName != "kagent-egress-upstream-trust" || bindingName != policyName {
-				t.Errorf("names %q, %q", policyName, bindingName)
-			}
-			if got := get(binding, "spec", "policyName"); got != policyName {
-				t.Errorf("binding policyName = %v, want %v", got, policyName)
-			}
-			if got := get(policy, "spec", "matchConstraints", "namespaceSelector", "matchLabels", "kubernetes.io/metadata.name"); got != tc.ns {
-				t.Errorf("namespaceSelector = %v, want %v", got, tc.ns)
-			}
-			if got := get(policy, "spec", "matchConstraints", "objectSelector", "matchLabels", "app"); got != "atenet-egress" {
-				t.Errorf("objectSelector app = %v", got)
-			}
-			if got := get(policy, "spec", "failurePolicy"); got != "Fail" {
-				t.Errorf("failurePolicy = %v", got)
-			}
-			muts, _ := get(policy, "spec", "mutations").([]any)
-			if len(muts) != 1 || get(muts[0].(map[string]any), "patchType") != "JSONPatch" {
-				t.Fatalf("mutations = %v", muts)
-			}
-			expr, _ := get(muts[0].(map[string]any), "jsonPatch", "expression").(string)
-			for _, want := range []string{`"egress-ca-bundle"`, `"ca-certificates.crt"`, "/etc/ssl/certs/ca-certificates.crt"} {
-				if !strings.Contains(expr, want) {
-					t.Errorf("mutation expression lacks %s", want)
+			v := render(t, map[string]any{"helmValues": map[string]any{"substrate": map[string]any{
+				"credentialProvider": map[string]any{"namespacePolicies": tc.policies, "other": "kept"},
+			}}}, clusterDeps("cluster.local"))
+			got := map[string][]string{}
+			policies, _ := get(v, "substrate", "credentialProvider", "namespacePolicies").([]any)
+			for _, p := range policies {
+				m := p.(map[string]any)
+				ns := get(m, "atespace").(string)
+				if _, dup := got[ns]; dup {
+					t.Errorf("two policies for atespace %s", ns)
 				}
+				got[ns] = strings0(get(m, "allowedNamespaces"))
 			}
+			if !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("policies = %v, want %v", got, tc.want)
+			}
+			if get(v, "substrate", "credentialProvider", "other") != "kept" {
+				t.Error("other credentialProvider values were lost")
+			}
+			helmTemplate(t, v)
 		})
 	}
 }

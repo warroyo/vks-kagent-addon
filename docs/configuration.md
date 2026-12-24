@@ -39,6 +39,7 @@ Set these through `helmValues`. Defaults are in `chart/kagent/values.yaml`.
 | `rustfs.image`, `.resources`, `.bucket` | bucket `ate-snapshots` | Change the bucket only together with kagent's Harness snapshot paths and `substrate.ateApi.snapshotLocation`. |
 | `workerPool.image` | `ghcr.io/kagent-dev/substrate/ateworker-gvisor:v1.1.0` | The worker image. Set `kagent.substrateWorkerPool.workerImage` to match. |
 | `egressUpstreamTrust.caBundle` | empty | What `egressCABundle` sets. |
+| `substrate.credentialProvider.namespacePolicies` | `kagent` may use Secrets in `kagent` | Which agent namespaces may use Secrets in which namespaces. Yours are added to the default. See the [FAQ](faq.md#why-do-agents-outside-kagent-get-403-from-the-model). |
 | `global.imagePullSecrets` | `[]` | Pull secrets for every image. |
 
 ## Derived values
@@ -51,7 +52,6 @@ The ACD sets these for each cluster. Do not set them: anything under
 - `kagent.config.substrate.apiEndpoint`, `routerUrl` and `actorJwtIssuer`
 - `substrate.ateApi.authorization.bootstrapOwners`
 - `substrate.atenetRouter.ingressAllowedSPIFFEIDs`
-- `substrate.credentialProvider.namespacePolicies`
 - `substrate.atelet.extraArgs`
 - `substrate-podcert.postgresClients` and `postgresClientServiceAccount`
 - `substrate.preview`, set to `PerTemplateSnapshotLocation` and

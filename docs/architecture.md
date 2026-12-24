@@ -86,7 +86,7 @@ ACD. `test/acd/acd_test.go` checks the two agree.
 | `substrate.ateApi.authorization.bootstrapOwners` | kagent's controller, and `system:serviceaccount:ate-system:kagent-ate-client` for `kubectl ate` |
 | `substrate.atenetRouter.ingressAllowedSPIFFEIDs` | `spiffe://cluster.local/ns/kagent/sa/kagent-controller` |
 | `substrate-podcert.postgresClients` | kagent's controller, for both kagent logins |
-| `substrate.credentialProvider.namespacePolicies` | atespace `kagent` may read Secrets in namespace `kagent` |
+| `substrate.credentialProvider.namespacePolicies` | atespace `kagent` may read Secrets in namespace `kagent`, plus any set in `helmValues` |
 | `substrate.atelet.extraArgs` | `--ateapi-address` and `--ateapi-server-name` for `kagent-api` |
 | `global.clusterDomain` | from the Cluster resource |
 
@@ -147,23 +147,21 @@ The snapshot location is `gs://ate-snapshots/`. The S3 backend uses `gs://` URIs
 
 ## Egress CA trust
 
-Substrate's egress gateway verifies upstream TLS only against the
-`ca-certificates.crt` in its image, and its config is fixed by the subchart. So
-the trust store is replaced from outside, declaratively:
+The chart renders the ConfigMap `egress-ca-bundle` in `ate-system`. It holds
+Mozilla's public roots (`chart/kagent/files/ca-roots.pem`) plus
+`egressUpstreamTrust.caBundle` when set. It is always rendered, because the
+gateway pod does not start without it.
 
-- The chart renders the ConfigMap `egress-ca-bundle` in `ate-system`. It holds
-  Mozilla's public roots (`chart/kagent/files/ca-roots.pem`) plus
-  `egressUpstreamTrust.caBundle` when set. It is always rendered.
-- The ACD emits a MutatingAdmissionPolicy and its binding, as cluster-scoped
-  outputs. They mount the ConfigMap over the gateway's bundle in every gateway
-  pod. The addon manager applies them before the HelmRelease runs and removes
-  them with the addon.
+`values.yaml` points two Substrate settings at it:
 
-Without a private CA, the gateway trusts the chart's roots instead of its
-image's. The pods read the bundle only at start, so after a change run
-`kubectl -n ate-system delete pod -l app=atenet-egress`. See the
-[FAQ](faq.md#how-do-i-trust-a-private-ca-for-egress) and
-[Decisions](decisions.md#the-egress-gateways-extra-ca-is-built-declaratively).
+- `atenetEgress.upstreamCABundle`, for HTTPS origins. It replaces the public
+  roots of the gateway's image. The gateway picks up a change by itself.
+- `atenetEgress.tokenExchangeCABundle`, for the token endpoint of a kagent
+  `tokenExchange`. The gateway reads it only at start, so after a change run
+  `kubectl -n ate-system delete pod -l app=atenet-egress`.
+
+See the [FAQ](faq.md#how-do-i-trust-a-private-ca-for-egress) and
+[Decisions](decisions.md#the-egress-gateways-extra-ca-is-declarative).
 
 ## Pod Security
 

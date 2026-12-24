@@ -1,6 +1,6 @@
 # FAQ
 
-Tested on VKS 1.37.1 with chart 0.1.6.
+Tested on VKS 1.37.1 with chart 0.2.0.
 
 ## How do I set up a model?
 
@@ -25,7 +25,8 @@ model endpoint uses a private CA, requests fail with `invalid peer certificate:
 UnknownIssuer`.
 
 Set `egressCABundle` in the AddonConfig to the PEM CA certificates. They are
-added to the public roots the chart ships. The egress pods read the bundle only
+added to the public roots the chart ships. The gateway also uses them for the
+token endpoint of a kagent `tokenExchange`. The egress pods read the bundle only
 at start, so after you set or change it, delete them:
 
 ```sh
@@ -87,8 +88,8 @@ delete the ClusterTrustBundles and the `*.ate.dev` and `*.kagent.dev` CRDs.
 
 The addon manager never downgrades. An AddonInstall pinned to a lower version
 than the installed one fails release selection (`after-upgrade-version-check=0`).
-Name test builds as pre-releases of the next version, such as `0.1.6-test.1`,
-which sorts below `0.1.6`. Never name them above it. See
+Name test builds as pre-releases of the next version, such as `0.2.0-test.1`,
+which sorts below `0.2.0`. Never name them above it. See
 [Development](development.md#test-builds).
 
 ## Why do components log `failed to upload metrics ... localhost:4317`?

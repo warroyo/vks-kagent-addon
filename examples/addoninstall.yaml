@@ -22,6 +22,6 @@ spec:
           addons.kubernetes.vmware.com/kagent: enabled
   releaseFilter:
     ref:
-      name: kagent.0.1.6
+      name: kagent.0.2.0
   crossNamespaceSelection: Blocked
   stopMatchingBehavior: Retain

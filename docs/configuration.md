@@ -37,7 +37,7 @@ Set these through `helmValues`. Defaults are in `chart/kagent/values.yaml`.
 | `bootstrap.image.registry`, `.repository`, `.tag` | `ghcr.io`, `warroyo/vks-kagent-addon/bootstrap`, empty (the chart's `appVersion`) | The bootstrap Job's image. |
 | `postgres.image`, `.resources` | `postgres:18-alpine` by digest | PostgreSQL image and resources. |
 | `rustfs.image`, `.resources`, `.bucket` | bucket `ate-snapshots` | Change the bucket only together with kagent's Harness snapshot paths and `substrate.ateApi.snapshotLocation`. |
-| `workerPool.image` | `ghcr.io/kagent-dev/substrate/ateworker-gvisor:v1.0.0` | The worker image. Set `kagent.substrateWorkerPool.workerImage` to match. |
+| `workerPool.image` | `ghcr.io/kagent-dev/substrate/ateworker-gvisor:v1.1.0` | The worker image. Set `kagent.substrateWorkerPool.workerImage` to match. |
 | `egressUpstreamTrust.caBundle` | empty | What `egressCABundle` sets. |
 | `global.imagePullSecrets` | `[]` | Pull secrets for every image. |
 

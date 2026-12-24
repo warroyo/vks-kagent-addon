@@ -1,8 +1,8 @@
 # Upstream workarounds
 
-What this repo carries for problems in kagent's Substrate fork chart v1.0.0
-(`kagent-dev/substrate`), kagent v1.0.1 and `agent-substrate/substrate`. Issue
-and PR states are as of 2026-11-13. Each section says when the workaround can go.
+What this repo carries for problems in kagent's Substrate fork chart v1.1.0
+(`kagent-dev/substrate`), kagent v1.1.1 and `agent-substrate/substrate`. Issue
+and PR states are as of 2026-12-24. Each section says when the workaround can go.
 
 ## Constraint: the release is named `kagent`
 
@@ -35,7 +35,7 @@ Remove when #179 is fixed in the subchart version this chart depends on.
 ## The egress gateway cannot trust a private CA
 
 Upstream problem: the gateway verifies upstream TLS only against the CA file in
-its image. No chart value adds a CA. The kagent ModelConfig `tls` field has only
+its image. Fork chart v1.0.0 had no value to add a CA; v1.1.0 does, see below. The kagent ModelConfig `tls` field has only
 `disableVerify`, which covers the agent-to-gateway hop, not the gateway to the
 model endpoint.
 
@@ -51,13 +51,17 @@ See [the FAQ](faq.md#how-do-i-trust-a-private-ca-for-egress) and
 Upstream:
 
 - kagent-dev/substrate#100: open
-- kagent-dev/substrate#101: open, a PR adding `atenetEgress.upstreamTrust.caBundle`
+- kagent-dev/substrate#101: closed without merging, a PR adding `atenetEgress.upstreamTrust.caBundle`
 - agent-substrate/substrate#2684: open
 - agent-substrate/substrate#3648: open
 
-Remove when #101 ships: set `substrate.atenetEgress.upstreamTrust.caBundle`
-instead, and drop the ConfigMap, the ACD's policy outputs and
-`scripts/sync-ca-roots.sh`.
+Fork chart v1.1.0 has two values that can replace this:
+`atenetEgress.upstreamCABundle.configMap` for HTTPS origins, and
+`atenetEgress.tokenExchangeCABundle.configMap` for token exchange endpoints.
+Chart 0.2.0 still uses the workaround, which covers both. To remove it, point
+both values at the ConfigMap `egress-ca-bundle` and drop the ACD's policy
+outputs. Keep the ConfigMap and `scripts/sync-ca-roots.sh`, because
+`upstreamCABundle` replaces the public roots.
 
 ## RustFS keys are plain values
 
@@ -84,6 +88,7 @@ certificate pools, `actor-id`, the egress MITM CA). Upstream creates them in
 Here: the bootstrap Job in `bootstrap/` and `chart/kagent/templates/bootstrap.yaml`,
 adapted from kagent's `go/core/pkg/install/substrate_init.go`.
 
-Upstream: agent-substrate/substrate#3175, open, install bootstrap.
+Upstream: agent-substrate/substrate#3175, closed, install bootstrap. Fork chart v1.1.0
+still needs the Secrets created beforehand.
 
 Remove when the chart creates these Secrets itself.
